@@ -67,8 +67,6 @@ flowchart LR
 ## 2. Architecture
 
 ```text
-├── api/
-│   └── index.py                 # Vercel Python serverless FastAPI entrypoint
 ├── backend/
 │   ├── alembic/                 # Database migrations (SQLite & PostgreSQL compatible)
 │   ├── app/
@@ -83,8 +81,9 @@ flowchart LR
 │   │   └── main.py              # FastAPI app, CORS, lifespan + cold-start DB init & health check
 │   ├── tests/                   # Pytest unit & integration tests (rule engine, RBAC, serverless DB)
 │   ├── Dockerfile
+│   ├── main.py                  # Vercel Services FastAPI entrypoint (exports `app`)
 │   ├── pyproject.toml           # Ruff configuration
-│   └── requirements.txt
+│   └── requirements.txt         # Backend Python dependencies (includes psycopg[binary])
 ├── frontend/
 │   ├── src/
 │   │   ├── api/client.ts        # Typed fetch wrapper, token handling, CSV download helper
@@ -97,8 +96,7 @@ flowchart LR
 │   └── vite.config.ts
 ├── data/templates/              # Sample CSV & JSON employee import templates
 ├── docker-compose.yml           # PostgreSQL 16 + FastAPI Backend + Nginx Frontend
-├── requirements.txt             # Root Python dependencies for Vercel serverless runtime
-├── vercel.json                  # Vercel monorepo build + /api/(.*) rewrite configuration
+├── vercel.json                  # Vercel Services configuration (backend + frontend + rewrites)
 └── .env.example
 ```
 
@@ -173,9 +171,9 @@ docker compose up --build
 - Frontend: `http://localhost:3000`
 - Backend API & Swagger: `http://localhost:8000/docs`
 
-### Option C: Deploy to Vercel (Frontend + FastAPI Serverless)
+### Option C: Deploy to Vercel (Multi-Service Project: `backend` + `frontend`)
 
-This repository is pre-configured for one-click Vercel deployment via `vercel.json`, `api/index.py`, and root `requirements.txt` with ORM/serverless safeguards:
+This repository is configured for **Vercel Services** via root `vercel.json` with `services.backend` (`root: "backend"`, `framework: "fastapi"`, `entrypoint: "main.py"`) and `services.frontend` (`root: "frontend"`, `framework: "vite"`), plus ORM/serverless safeguards:
 - **PostgreSQL URL Normalization:** Automatically converts `postgres://` or `postgresql://` into `postgresql+psycopg://` for SQLAlchemy 2.x + `psycopg` v3, and uses `NullPool` on Vercel to avoid connection exhaustion.
 - **Cold-Start Schema & Seed Protection:** Idempotent `ensure_database_initialized()` runs on startup and via request middleware so serverless cold starts never raise missing-table ORM errors.
 - **Ephemeral `/tmp` SQLite Fallback:** If `DATABASE_URL` is not configured in Vercel Environment Variables, SQLite automatically targets `/tmp/railcrew_demo.db` (note: `/tmp` resets across cold starts; connect **Neon / Supabase / Vercel Postgres** via `DATABASE_URL` for persistent cloud storage).
@@ -186,7 +184,8 @@ This repository is pre-configured for one-click Vercel deployment via `vercel.js
    - `SECRET_KEY`: a strong random string
    - `DEMO_MODE`: `true` (or `false` to hide the demo-account listing endpoint)
    - `DATABASE_URL` *(recommended for persistence)*: your PostgreSQL connection string (e.g., Neon/Supabase/Vercel Postgres)
-3. Deploy — Vercel builds `frontend/dist` and serves `/api/*` through `api/index.py`.
+3. Deploy — Vercel builds `frontend` and `backend` independently and routes `/api/*` → `backend` and `/(.*)` → `frontend`.
+4. Test locally with `vercel dev` if you have the Vercel CLI installed.
 
 ### Connecting a Real Database or Official Integration Later
 - **PostgreSQL:** Set `DATABASE_URL="postgresql+psycopg://user:password@host:5432/dbname"` in `.env`, install `backend/requirements-postgres.txt`, and run `alembic upgrade head`.
