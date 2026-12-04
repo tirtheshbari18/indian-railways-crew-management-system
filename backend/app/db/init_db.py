@@ -1,6 +1,7 @@
 import threading
 
 from sqlalchemy import inspect
+from sqlalchemy.exc import IntegrityError
 
 import app.models  # noqa: F401 - ensure all ORM models are registered on Base.metadata
 from app.db.base import Base
@@ -21,10 +22,13 @@ def ensure_database_initialized() -> None:
             return
         inspector = inspect(engine)
         if not inspector.has_table("users"):
-            Base.metadata.create_all(bind=engine)
+            Base.metadata.create_all(bind=engine, checkfirst=True)
         db = SessionLocal()
         try:
             seed_initial_data(db)
+        except IntegrityError:
+            # Another concurrent serverless instance seeded the shared DB simultaneously
+            db.rollback()
         finally:
             db.close()
         _db_initialized = True

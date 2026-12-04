@@ -23,7 +23,12 @@ export const LoginPage: React.FC = () => {
   useEffect(() => {
     apiRequest<DemoAccountInfo[]>("/api/auth/demo-accounts")
       .then(setDemoAccounts)
-      .catch(() => setDemoAccounts([]));
+      .catch((err) => {
+        setDemoAccounts([]);
+        if (err instanceof ApiError) {
+          setError(`Backend connection issue: ${err.message}`);
+        }
+      });
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

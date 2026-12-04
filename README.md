@@ -82,8 +82,9 @@ flowchart LR
 │   ├── tests/                   # Pytest unit & integration tests (rule engine, RBAC, serverless DB)
 │   ├── Dockerfile
 │   ├── main.py                  # Vercel Services FastAPI entrypoint (exports `app`)
-│   ├── pyproject.toml           # Ruff configuration
-│   └── requirements.txt         # Backend Python dependencies (includes psycopg[binary])
+│   ├── ruff.toml                # Ruff linter configuration
+│   ├── requirements.txt         # Production/Vercel Python dependencies (includes psycopg[binary])
+│   └── requirements-dev.txt     # Local test & lint dependencies (pytest, httpx, ruff)
 ├── frontend/
 │   ├── src/
 │   │   ├── api/client.ts        # Typed fetch wrapper, token handling, CSV download helper

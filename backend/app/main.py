@@ -1,12 +1,18 @@
+import logging
+import traceback
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.api.routers import audit, auth, employees, leaves, reports, rosters, rules
 from app.core.config import get_settings
 from app.db.init_db import ensure_database_initialized
+from app.db.session import SessionLocal
 
+logger = logging.getLogger("rcms")
 settings = get_settings()
 
 
@@ -39,18 +45,53 @@ app.add_middleware(
 @app.middleware("http")
 async def _serverless_db_init_middleware(request: Request, call_next):
     # Guarantees schema & seed exist even in serverless environments that skip ASGI lifespan
-    ensure_database_initialized()
+    try:
+        ensure_database_initialized()
+    except Exception as exc:
+        logger.exception("Database initialization failed during request startup")
+        detail = (
+            f"Database initialization error ({type(exc).__name__}): {exc}"
+            if settings.DEMO_MODE
+            else "Service temporarily unavailable."
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"detail": detail},
+        )
     return await call_next(request)
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception):
+    logger.error("Unhandled exception on %s %s:\n%s", request.method, request.url.path, traceback.format_exc())
+    detail = (
+        f"Internal server error ({type(exc).__name__}): {exc}"
+        if settings.DEMO_MODE
+        else "An unexpected server error occurred."
+    )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": detail},
+    )
 
 
 @app.get("/api/health", tags=["Health"])
 def health_check():
+    db_ok = False
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+        db_ok = True
+    finally:
+        db.close()
+
     return {
-        "status": "ok",
+        "status": "ok" if db_ok else "degraded",
         "app": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "demo_mode": settings.DEMO_MODE,
         "database_dialect": "sqlite" if settings.is_sqlite else "postgresql",
+        "database_connected": db_ok,
     }
 
 

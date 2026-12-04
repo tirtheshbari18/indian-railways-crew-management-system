@@ -42,9 +42,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _configure_serverless_db(self) -> "Settings":
-        # On Vercel serverless functions, the code directory is read-only;
+        # On Vercel / serverless functions, the code directory is read-only;
         # redirect default local SQLite path to /tmp unless an external DB is configured.
-        if os.getenv("VERCEL") and self.DATABASE_URL == DEFAULT_SQLITE_URL:
+        is_serverless = bool(
+            os.getenv("VERCEL")
+            or os.getenv("VERCEL_ENV")
+            or os.getenv("NOW_REGION")
+            or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+            or not os.access(".", os.W_OK)
+        )
+        if is_serverless and self.DATABASE_URL == DEFAULT_SQLITE_URL:
             self.DATABASE_URL = VERCEL_SQLITE_URL
         self.DATABASE_URL = normalize_database_url(self.DATABASE_URL)
         return self
