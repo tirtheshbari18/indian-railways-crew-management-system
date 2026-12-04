@@ -1,0 +1,4 @@
+employee_code,full_name,designation,crew_category,base_lobby,division_code,traction_badge,medical_category,phone,email,date_of_joining
+DEMO-LP-101,Amitabh Kulkarni (Demo),Loco Pilot (Goods),LP,NDLS-DEMO,DLI-DEMO,ELECTRIC,A1,+91-9800112201,amitabh.demo@railcrew-proto.local,2020-04-15
+DEMO-ALP-102,Sneha Iyer (Demo),Assistant Loco Pilot,ALP,SBC-DEMO,SBC-DEMO,DIESEL,A1,+91-9800112202,sneha.demo@railcrew-proto.local,2022-08-01
+DEMO-GD-103,Farhan Siddiqui (Demo),Train Manager (Guard),GUARD,BCT-DEMO,MMCT-DEMO,NA,A2,+91-9800112203,farhan.demo@railcrew-proto.local,2019-11-20

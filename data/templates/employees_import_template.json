@@ -1,0 +1,28 @@
+[
+  {
+    "employee_code": "DEMO-LP-201",
+    "full_name": "Nikhil Deshpande (Demo)",
+    "designation": "Loco Pilot (Passenger)",
+    "crew_category": "LP",
+    "base_lobby": "HWH-DEMO",
+    "division_code": "HWH-DEMO",
+    "traction_badge": "ELECTRIC",
+    "medical_category": "A1",
+    "phone": "+91-9800113301",
+    "email": "nikhil.demo@railcrew-proto.local",
+    "date_of_joining": "2021-03-10"
+  },
+  {
+    "employee_code": "DEMO-ALP-202",
+    "full_name": "Pooja Verma (Demo)",
+    "designation": "Assistant Loco Pilot",
+    "crew_category": "ALP",
+    "base_lobby": "NDLS-DEMO",
+    "division_code": "DLI-DEMO",
+    "traction_badge": "DUAL",
+    "medical_category": "A1",
+    "phone": "+91-9800113302",
+    "email": "pooja.demo@railcrew-proto.local",
+    "date_of_joining": "2023-06-18"
+  }
+]
