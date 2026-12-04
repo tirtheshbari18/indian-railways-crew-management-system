@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, KeyRound, ShieldCheck, TrainFront } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, KeyRound, ShieldCheck, TrainFront } from "lucide-react";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type { DemoAccountInfo } from "../types";
@@ -17,6 +17,7 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const [username, setUsername] = useState("supervisor_ndls");
   const [password, setPassword] = useState("DemoSup@2026");
+  const [showPassword, setShowPassword] = useState(false);
   const [demoAccounts, setDemoAccounts] = useState<DemoAccountInfo[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,16 +33,15 @@ export const LoginPage: React.FC = () => {
       });
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const performLogin = async (u: string, p: string) => {
     setError(null);
-    if (!username.trim() || !password) {
+    if (!u.trim() || !p) {
       setError("Please enter both username and password.");
       return;
     }
     setSubmitting(true);
     try {
-      await login(username.trim(), password);
+      await login(u.trim(), p);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -53,10 +53,16 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleSelectDemo = (acc: DemoAccountInfo) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performLogin(username, password);
+  };
+
+  const handleSelectAndLoginDemo = async (acc: DemoAccountInfo) => {
+    const demoPass = DEMO_PASSWORDS[acc.username] || "";
     setUsername(acc.username);
-    setPassword(DEMO_PASSWORDS[acc.username] || "");
-    setError(null);
+    setPassword(demoPass);
+    await performLogin(acc.username, demoPass);
   };
 
   return (
@@ -102,21 +108,31 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-rail-blue focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   placeholder="e.g. supervisor_ndls"
-                  autoComplete="username"
+                  autoComplete="off"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                   Password
                 </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-rail-blue focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  placeholder="Enter demo password"
-                  autoComplete="current-password"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 pl-3.5 pr-10 py-2.5 text-sm focus:border-rail-blue focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    placeholder="Enter demo password"
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-0.5"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               <button
                 type="submit"
@@ -134,10 +150,10 @@ export const LoginPage: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-2">
                 <ShieldCheck className="h-4 w-4" />
-                Demo Role Accounts (Synthetic)
+                Demo Role Accounts (One-Click Sign In)
               </div>
               <p className="text-xs text-slate-300 mb-4">
-                Click any role card below to pre-fill credentials and inspect role-based access control
+                Click any role card below to sign in directly and inspect role-based access control
                 and personal-data protections.
               </p>
 
@@ -146,8 +162,9 @@ export const LoginPage: React.FC = () => {
                   <button
                     key={acc.username}
                     type="button"
-                    onClick={() => handleSelectDemo(acc)}
-                    className={`w-full text-left rounded-xl p-3 border transition ${
+                    disabled={submitting}
+                    onClick={() => handleSelectAndLoginDemo(acc)}
+                    className={`w-full text-left rounded-xl p-3 border transition disabled:opacity-60 ${
                       username === acc.username
                         ? "border-amber-400 bg-slate-800"
                         : "border-slate-700 bg-slate-800/50 hover:bg-slate-800"
@@ -158,8 +175,11 @@ export const LoginPage: React.FC = () => {
                       <Badge variant="amber">{acc.role}</Badge>
                     </div>
                     <div className="text-xs text-slate-300 mt-1">{acc.description}</div>
-                    <div className="text-[11px] text-slate-400 mt-1.5 font-mono">
-                      user: {acc.username} | pass: {DEMO_PASSWORDS[acc.username]}
+                    <div className="text-[11px] text-slate-400 mt-1.5 font-mono flex items-center justify-between">
+                      <span>
+                        user: {acc.username} | pass: {DEMO_PASSWORDS[acc.username]}
+                      </span>
+                      <span className="text-amber-300 font-sans font-semibold">Click to Sign In →</span>
                     </div>
                   </button>
                 ))}

@@ -168,7 +168,9 @@ def test_leave_approval_and_csv_import_export(client: TestClient):
     assert "'=1+1DemoName" in r_csv.text
 
 
-def test_case_insensitive_and_email_login_plus_demo_self_heal(client: TestClient):
+def test_case_insensitive_and_email_login_plus_demo_self_heal(client: TestClient, db_session):
+    from app.models.user import User
+
     # Case-insensitive username
     r_case = client.post("/api/auth/login", json={"username": "  Supervisor_NDLS ", "password": "DemoSup@2026"})
     assert r_case.status_code == 200, r_case.text
@@ -179,4 +181,14 @@ def test_case_insensitive_and_email_login_plus_demo_self_heal(client: TestClient
         json={"username": "admin.demo@railcrew-proto.local", "password": "DemoAdmin@2026"},
     )
     assert r_email.status_code == 200, r_email.text
+
+    # Simulate stale/corrupted hash in pre-existing DB; DEMO_MODE self-heals on login
+    sup = db_session.query(User).filter(User.username == "supervisor_ndls").first()
+    assert sup is not None
+    sup.hashed_password = "stale_or_invalid_hash"
+    db_session.commit()
+
+    r_heal = client.post("/api/auth/login", json={"username": "supervisor_ndls", "password": "DemoSup@2026"})
+    assert r_heal.status_code == 200, r_heal.text
+
 

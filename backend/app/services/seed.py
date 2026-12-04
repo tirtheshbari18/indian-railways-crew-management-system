@@ -1,9 +1,12 @@
 import json
 from datetime import UTC, date, datetime, timedelta
 
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.config import get_settings
+from app.core.security import hash_password, verify_password
 from app.models.audit import AuditLog
 from app.models.employee import Employee, Qualification
 from app.models.leave import LeaveRequest
@@ -14,7 +17,10 @@ from app.services.rule_engine import DEFAULT_RULES
 
 
 def ensure_demo_users_present(db: Session) -> None:
-    """Ensure all standard demo RBAC accounts exist when DEMO_MODE is active."""
+    """Ensure all standard demo RBAC accounts exist and have valid hashes when DEMO_MODE is active."""
+    if not get_settings().DEMO_MODE:
+        return
+
     demo_specs = [
         ("admin_demo", "admin.demo@railcrew-proto.local", "Arjun Mehta (Demo Admin)", "DemoAdmin@2026", UserRole.ADMIN.value),
         ("supervisor_ndls", "supervisor.ndls@railcrew-proto.local", "Rajeshwar Nair (Demo Controller)", "DemoSup@2026", UserRole.SUPERVISOR.value),
@@ -22,23 +28,42 @@ def ensure_demo_users_present(db: Session) -> None:
         ("crew_alp002", "priya.alp002@railcrew-proto.local", "Priya Deshmukh (Demo ALP)", "DemoCrew@2026", UserRole.CREW.value),
         ("auditor_demo", "auditor.demo@railcrew-proto.local", "Kavita Rao (Demo Auditor)", "DemoAudit@2026", UserRole.AUDITOR.value),
     ]
-    added = False
     for uname, email, full_name, pwd, role in demo_specs:
-        existing = db.query(User).filter(User.username == uname).first()
-        if existing is None:
-            db.add(
-                User(
-                    username=uname,
-                    email=email,
-                    full_name=full_name,
-                    hashed_password=hash_password(pwd),
-                    role=role,
-                    is_active=True,
+        try:
+            existing = (
+                db.query(User)
+                .filter(
+                    or_(
+                        func.lower(User.username) == uname.lower(),
+                        func.lower(User.email) == email.lower(),
+                    )
                 )
+                .first()
             )
-            added = True
-    if added:
-        db.commit()
+            if existing is None:
+                db.add(
+                    User(
+                        username=uname,
+                        email=email,
+                        full_name=full_name,
+                        hashed_password=hash_password(pwd),
+                        role=role,
+                        is_active=True,
+                    )
+                )
+                db.commit()
+            else:
+                changed = False
+                if not existing.is_active:
+                    existing.is_active = True
+                    changed = True
+                if not verify_password(pwd, existing.hashed_password):
+                    existing.hashed_password = hash_password(pwd)
+                    changed = True
+                if changed:
+                    db.commit()
+        except IntegrityError:
+            db.rollback()
 
 
 def seed_initial_data(db: Session) -> None:

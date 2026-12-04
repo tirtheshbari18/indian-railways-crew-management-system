@@ -12,7 +12,7 @@ from app.models.employee import Employee
 from app.models.user import User
 from app.schemas.auth import DemoAccountInfo, LoginRequest, TokenResponse, UserRead
 from app.services.audit_service import record_audit
-from app.services.seed import seed_initial_data
+from app.services.seed import ensure_demo_users_present, seed_initial_data
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -49,9 +49,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     settings = get_settings()
     ident = payload.username.strip()
     user = _find_user(db, ident)
-    if user is None and settings.DEMO_MODE:
+    if settings.DEMO_MODE and (
+        user is None or not verify_password(payload.password, user.hashed_password)
+    ):
         try:
             seed_initial_data(db)
+            ensure_demo_users_present(db)
         except IntegrityError:
             db.rollback()
         user = _find_user(db, ident)
