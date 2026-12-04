@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 
 from app.core.config import get_settings
 
-PBKDF2_ITERATIONS = 310_000
+PBKDF2_ITERATIONS = 150_000
 
 
 def hash_password(password: str) -> str:

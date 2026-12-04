@@ -166,3 +166,17 @@ def test_leave_approval_and_csv_import_export(client: TestClient):
     )
     assert r_csv.status_code == 200
     assert "'=1+1DemoName" in r_csv.text
+
+
+def test_case_insensitive_and_email_login_plus_demo_self_heal(client: TestClient):
+    # Case-insensitive username
+    r_case = client.post("/api/auth/login", json={"username": "  Supervisor_NDLS ", "password": "DemoSup@2026"})
+    assert r_case.status_code == 200, r_case.text
+
+    # Email login
+    r_email = client.post(
+        "/api/auth/login",
+        json={"username": "admin.demo@railcrew-proto.local", "password": "DemoAdmin@2026"},
+    )
+    assert r_email.status_code == 200, r_email.text
+

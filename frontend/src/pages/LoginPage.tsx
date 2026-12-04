@@ -9,6 +9,7 @@ const DEMO_PASSWORDS: Record<string, string> = {
   admin_demo: "DemoAdmin@2026",
   supervisor_ndls: "DemoSup@2026",
   crew_lp001: "DemoCrew@2026",
+  crew_alp002: "DemoCrew@2026",
   auditor_demo: "DemoAudit@2026",
 };
 

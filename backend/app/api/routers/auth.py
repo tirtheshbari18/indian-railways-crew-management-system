@@ -1,5 +1,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -10,6 +12,7 @@ from app.models.employee import Employee
 from app.models.user import User
 from app.schemas.auth import DemoAccountInfo, LoginRequest, TokenResponse, UserRead
 from app.services.audit_service import record_audit
+from app.services.seed import seed_initial_data
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -27,9 +30,32 @@ def _to_user_read(db: Session, user: User) -> UserRead:
     )
 
 
+def _find_user(db: Session, identifier: str) -> User | None:
+    ident_lower = identifier.strip().lower()
+    return (
+        db.query(User)
+        .filter(
+            or_(
+                func.lower(User.username) == ident_lower,
+                func.lower(User.email) == ident_lower,
+            )
+        )
+        .first()
+    )
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.username == payload.username.strip()).first()
+    settings = get_settings()
+    ident = payload.username.strip()
+    user = _find_user(db, ident)
+    if user is None and settings.DEMO_MODE:
+        try:
+            seed_initial_data(db)
+        except IntegrityError:
+            db.rollback()
+        user = _find_user(db, ident)
+
     if not user or not verify_password(payload.password, user.hashed_password):
         record_audit(
             db,

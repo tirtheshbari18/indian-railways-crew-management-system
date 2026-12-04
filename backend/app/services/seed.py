@@ -13,6 +13,34 @@ from app.models.user import User, UserRole
 from app.services.rule_engine import DEFAULT_RULES
 
 
+def ensure_demo_users_present(db: Session) -> None:
+    """Ensure all standard demo RBAC accounts exist when DEMO_MODE is active."""
+    demo_specs = [
+        ("admin_demo", "admin.demo@railcrew-proto.local", "Arjun Mehta (Demo Admin)", "DemoAdmin@2026", UserRole.ADMIN.value),
+        ("supervisor_ndls", "supervisor.ndls@railcrew-proto.local", "Rajeshwar Nair (Demo Controller)", "DemoSup@2026", UserRole.SUPERVISOR.value),
+        ("crew_lp001", "vikram.lp001@railcrew-proto.local", "Vikram Singhania (Demo LP)", "DemoCrew@2026", UserRole.CREW.value),
+        ("crew_alp002", "priya.alp002@railcrew-proto.local", "Priya Deshmukh (Demo ALP)", "DemoCrew@2026", UserRole.CREW.value),
+        ("auditor_demo", "auditor.demo@railcrew-proto.local", "Kavita Rao (Demo Auditor)", "DemoAudit@2026", UserRole.AUDITOR.value),
+    ]
+    added = False
+    for uname, email, full_name, pwd, role in demo_specs:
+        existing = db.query(User).filter(User.username == uname).first()
+        if existing is None:
+            db.add(
+                User(
+                    username=uname,
+                    email=email,
+                    full_name=full_name,
+                    hashed_password=hash_password(pwd),
+                    role=role,
+                    is_active=True,
+                )
+            )
+            added = True
+    if added:
+        db.commit()
+
+
 def seed_initial_data(db: Session) -> None:
     """Populate configurable rules and synthetic demo records if database is empty."""
     # 1. Ensure default configurable rules exist
@@ -22,9 +50,10 @@ def seed_initial_data(db: Session) -> None:
             db.add(RuleConfig(**rule_def))
     db.flush()
 
-    # If users already exist, do not duplicate demo seed
+    # If users already exist, ensure demo accounts are present and do not duplicate full seed
     if db.query(User).count() > 0:
         db.commit()
+        ensure_demo_users_present(db)
         return
 
     now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)

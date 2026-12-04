@@ -11,6 +11,7 @@ from app.api.routers import audit, auth, employees, leaves, reports, rosters, ru
 from app.core.config import get_settings
 from app.db.init_db import ensure_database_initialized
 from app.db.session import SessionLocal
+from app.models.user import User
 
 logger = logging.getLogger("rcms")
 settings = get_settings()
@@ -78,9 +79,11 @@ async def _unhandled_exception_handler(request: Request, exc: Exception):
 @app.get("/api/health", tags=["Health"])
 def health_check():
     db_ok = False
+    user_count = 0
     db = SessionLocal()
     try:
         db.execute(text("SELECT 1"))
+        user_count = db.query(User).count()
         db_ok = True
     finally:
         db.close()
@@ -92,6 +95,7 @@ def health_check():
         "demo_mode": settings.DEMO_MODE,
         "database_dialect": "sqlite" if settings.is_sqlite else "postgresql",
         "database_connected": db_ok,
+        "seeded_users": user_count,
     }
 
 
